@@ -1,0 +1,1 @@
+var e=class extends Error{status;fields;constructor(e,t,n={}){super(t),this.status=e,this.fields=n}};export{e as t};
