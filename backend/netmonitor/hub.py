@@ -2,7 +2,7 @@
 import asyncio
 import contextlib
 
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 
 QUEUE_SIZE = 200
 
@@ -23,19 +23,15 @@ class Hub:
         self._queues.add(queue)
 
         async def send() -> None:
-            while True:
-                await ws.send_json(await queue.get())
+            # Conexão fechada no meio do envio: quem percebe e encerra é o laço de leitura abaixo.
+            with contextlib.suppress(WebSocketDisconnect, RuntimeError):
+                while True:
+                    await ws.send_json(await queue.get())
 
-        async def receive() -> None:  # termina quando o navegador fecha a conexão
-            async for _ in ws.iter_text():
-                pass
-
-        tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]
+        sender = asyncio.create_task(send())
         try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            async for _ in ws.iter_text():  # termina quando o navegador fecha a conexão
+                pass
         finally:
             self._queues.discard(queue)
-            for task in tasks:
-                task.cancel()
-            with contextlib.suppress(Exception):
-                await asyncio.gather(*tasks, return_exceptions=True)
+            sender.cancel()
