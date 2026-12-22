@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toApiError } from "./errors";
 import { nearest, segments, ticks } from "./chart";
+import { outages } from "./timeline";
 import { bps, duration, percent } from "./format";
 
 describe("gráfico", () => {
@@ -18,6 +19,23 @@ describe("gráfico", () => {
   it("acha o ponto mais próximo do cursor", () => {
     expect(nearest([{ ts: 0 }, { ts: 10 }], 7)?.ts).toBe(10);
     expect(nearest([], 7)).toBeUndefined();
+  });
+});
+
+describe("linha do tempo de quedas", () => {
+  const base = { device_name: "AP", cause: "" };
+  it("corta na janela, soma por dispositivo e põe o pior primeiro", () => {
+    const rows = outages(
+      [
+        { ...base, id: 1, device_id: 1, started_at: 50, ended_at: 120 }, // começou antes da janela
+        { ...base, id: 2, device_id: 2, started_at: 150, ended_at: null }, // ainda aberta
+        { ...base, id: 3, device_id: 3, started_at: 10, ended_at: 90 }, // fora da janela
+      ],
+      100,
+      200,
+    );
+    expect(rows.map((r) => [r.deviceId, r.downtime])).toEqual([[2, 50], [1, 20]]);
+    expect(rows[0]!.blocks[0]).toMatchObject({ left: 0.5, width: 0.5 });
   });
 });
 

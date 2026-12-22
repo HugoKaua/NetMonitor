@@ -1,18 +1,8 @@
-import { useEffect, useRef } from "react";
-import { ms, STATUS_LABEL } from "../format";
+import { ms, percent, STATUS_LABEL } from "../format";
 import type { Device } from "../types";
+import { PortArt } from "./PortArt";
 
-/** Uma porta: com cabo quando o dispositivo responde, vazia quando caiu ou está pausado. */
 function Port({ device }: { device: Device }) {
-  const activity = useRef<SVGRectElement>(null);
-  const plugged = device.status === "up" || device.status === "slow";
-
-  useEffect(() => {
-    // O LED da direita pisca a cada verificação, como o de atividade de um switch.
-    if (!device.last_check || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    activity.current?.animate([{ opacity: 1 }, { opacity: 0.15 }], { duration: 900, easing: "ease-out" });
-  }, [device.last_check]);
-
   const detail = device.status === "down" ? device.error : ms(device.latency_ms);
   return (
     <a
@@ -20,52 +10,50 @@ function Port({ device }: { device: Device }) {
       href={`#/dispositivo/${device.id}`}
       title={`${device.name} (${device.host}): ${STATUS_LABEL[device.status]}. ${detail}`}
     >
-      <svg viewBox="0 0 60 50" aria-hidden="true">
-        <rect className="jack-frame" x="1" y="1" width="58" height="48" rx="3" />
-        <rect className="led-link" x="6" y="5" width="13" height="5" rx="1" />
-        <rect ref={activity} className="led-activity" x="41" y="5" width="13" height="5" rx="1" />
-        <path className="jack-hole" d="M8 14h44v24h-9v6H17v-6H8z" />
-        {plugged ? (
-          <g>
-            <path className="plug" d="M12 16h36v20H12z" />
-            <path className="cable" d="M23 26h14v24H23z" />
-            <path className="plug-pins" d="M16 17v5M20 17v5M24 17v5M28 17v5M32 17v5M36 17v5M40 17v5M44 17v5" />
-          </g>
-        ) : (
-          <path className="jack-pins" d="M14 15v7M18.5 15v7M23 15v7M27.5 15v7M32 15v7M36.5 15v7M41 15v7M45.5 15v7" />
-        )}
-      </svg>
+      <PortArt status={device.status} lastCheck={device.last_check} />
       <span className="port-name">{device.name}</span>
       <span className="visually-hidden">{STATUS_LABEL[device.status]}</span>
     </a>
   );
 }
 
+function average(values: (number | null | undefined)[]): number | null {
+  const known = values.filter((v): v is number => typeof v === "number");
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+}
+
+/** Cada local é um equipamento do rack; cada dispositivo, uma porta dele. */
 export function Rack({ devices }: { devices: Device[] }) {
   const units = new Map<string, Device[]>();
   for (const device of devices) {
     const key = device.location || "Sem local";
     units.set(key, [...(units.get(key) ?? []), device]);
   }
-  const problem = (list: Device[]) => list.filter((d) => d.status === "down").length;
 
   return (
     <div className="rack">
-      {[...units].map(([location, list]) => (
-        <section className="unit" key={location} aria-label={location}>
-          <header>
-            <h2>{location}</h2>
-            <span>
-              {problem(list) ? `${problem(list)} de ${list.length} fora do ar` : `${list.length} no total`}
-            </span>
-          </header>
-          <div className="ports">
-            {list.map((device) => (
-              <Port key={device.id} device={device} />
-            ))}
-          </div>
-        </section>
-      ))}
+      {[...units].map(([location, list]) => {
+        const down = list.filter((d) => d.status === "down").length;
+        return (
+          <section className="unit" key={location} aria-label={location}>
+            <header>
+              <h2>{location}</h2>
+              <p className={down ? "unit-down" : undefined}>
+                {down ? `${down} fora do ar` : list.length === 1 ? "1 dispositivo" : `${list.length} dispositivos`}
+              </p>
+            </header>
+            <div className="ports">
+              {list.map((device) => (
+                <Port key={device.id} device={device} />
+              ))}
+            </div>
+            <dl className="readout">
+              <div><dt>Latência média</dt><dd>{ms(average(list.map((d) => d.latency_ms)))}</dd></div>
+              <div><dt>Disponível em 24 h</dt><dd>{percent(average(list.map((d) => d.availability_24h)))}</dd></div>
+            </dl>
+          </section>
+        );
+      })}
     </div>
   );
 }

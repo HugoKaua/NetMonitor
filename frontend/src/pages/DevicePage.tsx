@@ -4,6 +4,7 @@ import { Chart } from "../components/Chart";
 import { DeviceForm } from "../components/DeviceForm";
 import { Dialog } from "../components/Dialog";
 import { IncidentList } from "../components/IncidentList";
+import { PortArt } from "../components/PortArt";
 import { Status } from "../components/Status";
 import { bps, duration, KIND_LABEL, METHOD_LABEL, ms, percent } from "../format";
 import type { Device, History, Incident, Range } from "../types";
@@ -68,13 +69,16 @@ export function DevicePage({ device, incidents, locations, now, reload }: Props)
     <>
       <a href="#/" className="back">Voltar ao painel</a>
       <div className="summary">
-        <div>
-          <h1>{device.name}</h1>
-          <p className="device-state">
-            <Status value={device.status} />
-            {device.since && device.enabled && <span>há {duration(now - device.since)}</span>}
-            {device.status === "down" ? <span>{device.error}</span> : device.latency_ms !== null && <span>{ms(device.latency_ms)}</span>}
-          </p>
+        <div className="device-title">
+          <PortArt status={device.status} lastCheck={device.last_check} />
+          <div>
+            <h1>{device.name}</h1>
+            <p className="device-state">
+              <Status value={device.status} />
+              {device.since && device.enabled && <span>há {duration(now - device.since)}</span>}
+              {device.status === "down" ? <span>{device.error}</span> : device.latency_ms !== null && <span>{ms(device.latency_ms)}</span>}
+            </p>
+          </div>
         </div>
         <div className="actions">
           <button type="button" className="danger" onClick={() => setDialog("delete")}>Excluir</button>

@@ -1,15 +1,24 @@
 import { useState } from "react";
 import { DeviceForm } from "../components/DeviceForm";
 import { Discovery } from "../components/Discovery";
+import { KindIcon } from "../components/KindIcon";
 import { Rack } from "../components/Rack";
 import { Sparkline } from "../components/Sparkline";
 import { Status } from "../components/Status";
+import { Timeline } from "../components/Timeline";
 import { bps, bySeverity, duration, KIND_LABEL, ms, percent } from "../format";
-import type { Device } from "../types";
+import type { Device, Incident } from "../types";
 
 const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-export function Dashboard({ devices, now, reload }: { devices: Device[]; now: number; reload: () => void }) {
+interface Props {
+  devices: Device[];
+  incidents: Incident[];
+  now: number;
+  reload: () => void;
+}
+
+export function Dashboard({ devices, incidents, now, reload }: Props) {
   const [query, setQuery] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [dialog, setDialog] = useState<"add" | "discover" | null>(null);
@@ -64,6 +73,7 @@ export function Dashboard({ devices, now, reload }: { devices: Device[]; now: nu
             {actions}
           </div>
           <Rack devices={devices} />
+          <Timeline incidents={incidents} total={devices.length} now={now} />
           <section className="panel">
             <div className="panel-head">
               <h2>Dispositivos</h2>
@@ -89,13 +99,18 @@ export function Dashboard({ devices, now, reload }: { devices: Device[]; now: nu
                   <tbody>
                     {shown.map((d) => (
                       <tr key={d.id}>
-                        <td><a href={`#/dispositivo/${d.id}`}>{d.name}</a><small>{d.host}{d.port ? `:${d.port}` : ""}</small></td>
-                        <td><Status value={d.status} /></td>
-                        <td className="num">{ms(d.latency_ms)}</td>
-                        <td><Sparkline values={d.recent} /></td>
-                        <td className="num">{percent(d.availability_24h)}</td>
-                        <td className="num">{bps(d.in_bps)}</td>
-                        <td className="num">{bps(d.out_bps)}</td>
+                        <td>
+                          <div className="cell-name">
+                            <KindIcon kind={d.kind} />
+                            <span><a href={`#/dispositivo/${d.id}`}>{d.name}</a><small>{d.host}{d.port ? `:${d.port}` : ""}</small></span>
+                          </div>
+                        </td>
+                        <td className="cell-status"><Status value={d.status} /></td>
+                        <td className="num cell-latency">{ms(d.latency_ms)}</td>
+                        <td className="cell-spark"><Sparkline values={d.recent} /></td>
+                        <td className="num cell-extra">{percent(d.availability_24h)}</td>
+                        <td className="num cell-extra">{bps(d.in_bps)}</td>
+                        <td className="num cell-extra">{bps(d.out_bps)}</td>
                       </tr>
                     ))}
                   </tbody>

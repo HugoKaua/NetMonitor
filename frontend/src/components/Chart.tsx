@@ -40,6 +40,14 @@ export function Chart({ title, history, series, format, intervalS }: Props) {
   const y = (value: number) => HEIGHT - PAD.bottom - (value / top) * (HEIGHT - PAD.top - PAD.bottom);
   const maxGap = Math.max(bucket, intervalS) * 2.5;
 
+  // Só a primeira série ganha preenchimento: duas áreas sobrepostas confundem a leitura.
+  const areas = segments(points.map((p) => ({ ts: p.ts, value: series[0]!.value(p) })), maxGap)
+    .filter((part) => part.length > 1)
+    .map((part) => {
+      const line = part.map((p) => `${x(p.ts).toFixed(1)} ${y(p.value).toFixed(1)}`).join("L");
+      return `M${x(part[0]!.ts).toFixed(1)} ${y(0)}L${line}L${x(part.at(-1)!.ts).toFixed(1)} ${y(0)}Z`;
+    });
+
   const span = end - start;
   const timeLabel = (ts: number) =>
     new Date(ts * 1000).toLocaleString(
@@ -127,6 +135,7 @@ export function Chart({ title, history, series, format, intervalS }: Props) {
                   opacity={0.12 + p.loss * 0.22}
                 />
               ))}
+            {areas.map((d) => <path className="area" key={d} d={d} />)}
             {series.map((s) =>
               segments(points.map((p) => ({ ts: p.ts, value: s.value(p) })), maxGap).map((part) =>
                 part.length === 1 ? (

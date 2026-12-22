@@ -66,7 +66,7 @@ function Shell({ session, theme, toggleTheme, onLogout }: ShellProps) {
       if (!device) return <p className="empty">Este dispositivo não existe mais. <a href="#/">Voltar ao painel</a></p>;
       return <DevicePage key={device.id} device={device} incidents={incidents.filter((i) => i.device_id === device.id)} locations={locations} now={now} reload={reload} />;
     }
-    return <Dashboard devices={devices} now={now} reload={reload} />;
+    return <Dashboard devices={devices} incidents={incidents} now={now} reload={reload} />;
   }
 
   return (
@@ -78,7 +78,7 @@ function Shell({ session, theme, toggleTheme, onLogout }: ShellProps) {
         </p>
       )}
       <header className="topbar">
-        <a href="#/" className="brand">NetMonitor</a>
+        <a href="#/" className="brand"><img src="./favicon.svg" alt="" width="26" height="26" />NetMonitor</a>
         <nav aria-label="Principal">
           <a href="#/" aria-current={page === "incidentes" ? undefined : "page"}>Painel</a>
           <a href="#/incidentes" aria-current={page === "incidentes" ? "page" : undefined}>

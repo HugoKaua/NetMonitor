@@ -8,7 +8,7 @@ Monitoramento de rede em tempo real: verifica roteadores, switches, servidores, 
 
 ![Painel do NetMonitor](docs/painel.png)
 
-Cada dispositivo é uma porta no painel: com cabo e LED verde quando responde, amarelo quando está lento, vazia e vermelha quando caiu.
+Cada local é um equipamento do rack e cada dispositivo é uma porta: com cabo e LED verde quando responde, amarelo quando está lento, sem cabo e vermelho quando caiu.
 
 ## O que faz
 
@@ -16,6 +16,7 @@ Cada dispositivo é uma porta no painel: com cabo e LED verde quando responde, a
 - **Queda só depois de 3 falhas seguidas**, para uma perda isolada não virar alarme
 - **SNMP v2c**: tráfego da interface, tempo ligado e nível de toner de impressoras
 - **Tempo real** por WebSocket, com reconexão automática
+- **Linha do tempo** com as quedas das últimas 24 horas
 - **Histórico** de 1 hora a 30 dias, com latência, tráfego e disponibilidade
 - **Avisos** de queda e retorno por webhook (Discord, por exemplo)
 - **Busca na rede** para encontrar dispositivos ligados numa faixa de IPs

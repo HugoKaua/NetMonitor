@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { api } from "../api";
+import { PortArt } from "../components/PortArt";
 import type { Session } from "../types";
 
 export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
@@ -21,6 +22,7 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   return (
     <main className="login">
       <form onSubmit={submit} className="form">
+        <PortArt status={busy ? "up" : "unknown"} lastCheck={null} />
         <h1>NetMonitor</h1>
         <p className="muted">Entre para ver o estado da rede.</p>
         {error && <p className="alert" role="alert">{error}</p>}
