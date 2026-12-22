@@ -16,11 +16,11 @@ def check(client, device, times=1):
 
 
 def wait_first_check(client, device):
-    """O agendador faz a primeira verificação sozinho; espera ela terminar."""
-    for _ in range(50):
-        current = client.get("/api/devices").json()[0]
-        if current["last_check"]:
-            return current
+    """O agendador faz a primeira verificação sozinho; espera ela gravar e avisar os painéis."""
+    monitor = client.app.state.monitor
+    for _ in range(100):
+        if monitor.state(device["id"]).last_check and not monitor._lock(device["id"]).locked():
+            return client.get("/api/devices").json()[0]
         time.sleep(0.1)
     raise AssertionError("o agendador não verificou o dispositivo")
 
