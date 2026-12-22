@@ -1,3 +1,5 @@
+import asyncio
+
 from netmonitor.config import Settings
 from netmonitor.db import SessionLocal, init_db
 from netmonitor.demo import NETWORK, seed_demo
@@ -30,3 +32,30 @@ def test_demo_seed_runs_once(tmp_path):
     seed_demo(hours=3)
     with SessionLocal() as db:
         assert db.query(Device).count() == len(NETWORK)
+
+
+async def test_manual_check_waits_for_the_running_one_instead_of_being_ignored(tmp_path):
+    init_db(f"sqlite:///{tmp_path}/c.db")
+    with SessionLocal.begin() as db:
+        device = Device(name="AP", host="10.0.0.9")
+        db.add(device)
+
+    class SlowProber:
+        calls = running = overlap = 0
+
+        async def check(self, device):
+            self.calls += 1
+            self.running += 1
+            self.overlap = max(self.overlap, self.running)
+            await asyncio.sleep(0.05)
+            self.running -= 1
+            return Result(True, float(self.calls))
+
+    prober = SlowProber()
+    monitor = Monitor(Settings(), prober=prober, hub=Hub())
+    scheduled = asyncio.create_task(monitor.check(device))
+    await asyncio.sleep(0.01)
+    await monitor.check(device)  # "Verificar agora" no meio da verificação automática
+    await scheduled
+    assert monitor.state(device.id).latency_ms == 2
+    assert prober.overlap == 1  # e nunca duas ao mesmo tempo no mesmo dispositivo

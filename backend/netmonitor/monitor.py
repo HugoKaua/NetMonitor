@@ -21,7 +21,7 @@ class Monitor:
         self.settings, self.prober, self.hub = settings, prober, hub
         self.live: dict[int, LiveState] = {}
         self._due: dict[int, float] = {}
-        self._running: set[int] = set()
+        self._locks: dict[int, asyncio.Lock] = {}  # uma verificação por vez em cada dispositivo
         self._tasks: set[asyncio.Task] = set()
         self._slots = asyncio.Semaphore(settings.max_parallel_checks)
 
@@ -67,6 +67,10 @@ class Monitor:
     def forget(self, device_id: int) -> None:
         self.live.pop(device_id, None)
         self._due.pop(device_id, None)
+        self._locks.pop(device_id, None)
+
+    def _lock(self, device_id: int) -> asyncio.Lock:
+        return self._locks.setdefault(device_id, asyncio.Lock())
 
     def reset(self, device_id: int) -> None:
         """Verifica o quanto antes, por exemplo depois de editar o endereço."""
@@ -79,7 +83,7 @@ class Monitor:
             try:
                 now = time.monotonic()
                 for device in await asyncio.to_thread(self._enabled_devices):
-                    if device.id in self._running or self._due.get(device.id, 0) > now:
+                    if self._lock(device.id).locked() or self._due.get(device.id, 0) > now:
                         continue
                     self._due[device.id] = now + device.interval_s
                     self._spawn(self.check(device))
@@ -93,10 +97,8 @@ class Monitor:
             return list(db.scalars(select(Device).where(Device.enabled)))
 
     async def check(self, device: Device) -> None:
-        if device.id in self._running:
-            return
-        self._running.add(device.id)
-        try:
+        """Verifica agora. Se já houver uma verificação em curso, espera ela terminar e faz outra."""
+        async with self._lock(device.id):
             async with self._slots:
                 try:
                     result = await self.prober.check(device)
@@ -104,8 +106,6 @@ class Monitor:
                     log.exception("Erro ao verificar %s", device.name)
                     result = Result(False, error="Erro interno na verificação")
             await self._record(device, result)
-        finally:
-            self._running.discard(device.id)
 
     # ---- resultado
 
